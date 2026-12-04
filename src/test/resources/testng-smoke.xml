@@ -1,0 +1,14 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="ECU lighting smoke" parallel="classes" thread-count="2">
+  <test name="Smoke">
+    <groups>
+      <run>
+        <include name="smoke"/>
+      </run>
+    </groups>
+    <classes>
+      <class name="ecu.LampLoadTest"/>
+      <class name="ecu.DiagnosticsTest"/>
+    </classes>
+  </test>
+</suite>
