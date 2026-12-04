@@ -9,6 +9,7 @@
     <classes>
       <class name="ecu.LampLoadTest"/>
       <class name="ecu.DiagnosticsTest"/>
+      <class name="ecu.SessionTest"/>
     </classes>
   </test>
 </suite>
