@@ -14,9 +14,12 @@ A sample test framework for a **simulated** lighting ECU that speaks UDS-style d
 
 Lamp loads: HB, LB, DRL, PL, TI, SRP, CL. Services 0x2E, 0x2F and 0x31 are refused in the default session (negative response 0x7F).
 
+Suites: **78 tests in the regression suite, 12 in the smoke suite**. Malformed requests are covered too: wrong request length, unknown identifiers, unsupported control options and subfunctions, an empty request, and a rejected request leaving the ECU usable.
+
 ## Framework
 
 - Java 11+, Maven, **TestNG 7**.
+- Test classes: `LampLoadTest` (lamp loads), `DiagnosticsTest` (0x22 / 0x2E / 0x2F / 0x31 / 0x3E and their negative responses), `SessionTest` (session handling and what a session change releases).
 - `BaseEcuTest` gives every test method a fresh ECU session.
 - `@DataProvider` drives the per-lamp tests and the out-of-range and wrong-session negative cases.
 - Groups: `smoke` and `regression`. Suites: `src/test/resources/testng-smoke.xml` and `testng-regression.xml`.
