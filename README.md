@@ -1,36 +1,40 @@
-# ECU lighting tests in Java (simulated ECU)
+# ECU lighting tests, Java + TestNG (sample project)
 
-> **Note:** this is a sample framework I wrote to demonstrate a test pattern against a **simulated** ECU. It is not employer work and is not tied to any vehicle programme or customer. All identifiers (DIDs, routine IDs, values) are invented and illustrative. No real signal database, diagnostic description file or bench documentation is used.
-
-JUnit 5 tests that switch lamp loads on and off and exercise diagnostic services on a small simulated lighting control unit. Everything runs on a clean machine, no hardware needed.
+A sample test framework for a **simulated** lighting ECU that speaks UDS-style diagnostic requests. It is a portfolio project: the ECU is a small Java class in `src/main`, the identifiers are invented, and nothing here comes from an employer, a customer or a real vehicle.
 
 ## What it covers
-- **Lamp loads:** high beam (HB), low beam (LB), daytime running light (DRL), position light (PL), turn indicator (TI), stop/rear position (SRP) and corner light (CL). Parametrised over all lamps: start state, switch on and off, isolation between lamps, release of forced outputs.
-- **Diagnostics (UDS style):**
-  - `0x22` ReadDataByIdentifier
-  - `0x2E` WriteDataByIdentifier (with range checks)
-  - `0x2F` InputOutputControlByIdentifier (short term adjustment and return control)
-  - `0x31` RoutineControl (start, results, and refusal when conditions are not met)
-  - session handling (`0x10`), tester present (`0x3E`) and negative responses (service not supported in session, request out of range, conditions not correct)
 
-## Structure
-```
-src/main/java/ecu/SimulatedEcu.java   the simulated ECU: answers raw request bytes
-src/main/java/ecu/Lamp.java           lamp enum with its (illustrative) identifiers
-src/test/java/ecu/EcuSession.java     test-side client, the page-object equivalent
-src/test/java/ecu/LampLoadTest.java   lamp switching and checking
-src/test/java/ecu/DiagnosticsTest.java  service-level and negative-response tests
-.github/workflows/                    CI
-```
-Tests call methods such as `force(Lamp.HB, true)` and `isOn(Lamp.HB)`. The raw bytes live in one place (`EcuSession.send`). To run the same tests against a real bench, swap that transport.
+| Service | What the tests check |
+|---|---|
+| 0x22 Read data by identifier | software version, unknown identifier rejected |
+| 0x2E Write data by identifier | DRL level write and read back, out-of-range values rejected |
+| 0x2F Input/output control | force and release each lamp load, response format, invalid state rejected |
+| 0x31 Routine control | lamp self test, results without a run rejected, self test refused while a lamp is forced |
+| 0x3E Tester present | acknowledged |
 
-## Run it
-Needs JDK 11+ and Maven 3.8+.
+Lamp loads: HB, LB, DRL, PL, TI, SRP, CL. Services 0x2E, 0x2F and 0x31 are refused in the default session (negative response 0x7F).
+
+## Framework
+
+- Java 11+, Maven, **TestNG 7**.
+- `BaseEcuTest` gives every test method a fresh ECU session.
+- `@DataProvider` drives the per-lamp tests and the out-of-range and wrong-session negative cases.
+- Groups: `smoke` and `regression`. Suites: `src/test/resources/testng-smoke.xml` and `testng-regression.xml`.
+- Parallel execution: the suites run test classes on 2 threads (`parallel="classes"`).
+- `FailureDumpListener` (a TestNG `ITestListener`) writes the full request and response transcript of a failed test to `target/failure-dumps/`.
+- Reports: TestNG and Surefire reports in `target/surefire-reports/`.
+
+## Run
+
 ```bash
-mvn test
-mvn test -Dgroups=smoke     # smoke subset
+mvn test                                                    # regression suite
+mvn test -DsuiteXmlFile=src/test/resources/testng-smoke.xml # smoke suite
 ```
 
-## Notes
-- All identifiers are invented and illustrative: lamp status DIDs `0x2001`-`0x2007`, IO control DIDs `0x3001`-`0x3007`, DRL level `0x2200`, software version `0x2100`, routine `0xFF00`.
-- The simulator implements only what the tests need. It is not a full UDS stack.
+## CI
+
+GitHub Actions runs the smoke suite first, then the regression suite, and uploads the reports and any failure dumps as an artifact.
+
+## Scope
+
+Sample project. It tests a simulator only. It does not claim to represent any production ECU, tester tool or diagnostic database.
