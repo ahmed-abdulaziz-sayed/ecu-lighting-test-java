@@ -1,7 +1,9 @@
 package ecu;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * Test-side client for the ECU: the page-object equivalent. Tests use these methods only.
@@ -11,12 +13,19 @@ public class EcuSession {
 
     private final SimulatedEcu ecu = new SimulatedEcu();
     private byte[] lastResponse = new byte[0];
+    private final List<String> transcript = new ArrayList<>();
 
     public byte[] send(int... request) {
         byte[] req = new byte[request.length];
         for (int i = 0; i < request.length; i++) req[i] = (byte) request[i];
         lastResponse = ecu.handle(req);
+        transcript.add("-> " + hex(req) + "   <- " + hex(lastResponse));
         return lastResponse;
+    }
+
+    /** Every request and response of this session, dumped by the failure listener. */
+    public List<String> transcript() {
+        return transcript;
     }
 
     public byte[] lastResponse() {
