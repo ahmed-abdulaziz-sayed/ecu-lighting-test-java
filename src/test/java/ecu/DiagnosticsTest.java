@@ -27,6 +27,35 @@ public class DiagnosticsTest extends BaseEcuTest {
         };
     }
 
+    @DataProvider(name = "lamps")
+    public Object[][] lamps() {
+        Lamp[] all = Lamp.values();
+        Object[][] data = new Object[all.length][1];
+        for (int i = 0; i < all.length; i++) data[i][0] = all[i];
+        return data;
+    }
+
+    @DataProvider(name = "badReadRequests")
+    public Object[][] badReadRequests() {
+        return new Object[][] {{new int[] {0x22, 0x00}}, {new int[] {0x22, 0x21, 0x00, 0x00}}};
+    }
+
+    @DataProvider(name = "badWriteRequests")
+    public Object[][] badWriteRequests() {
+        return new Object[][] {
+            {"no value", new int[] {0x2E, 0x22, 0x00}},
+            {"trailing byte", new int[] {0x2E, 0x22, 0x00, 0x10, 0x00}},
+        };
+    }
+
+    @DataProvider(name = "badIoControlRequests")
+    public Object[][] badIoControlRequests() {
+        return new Object[][] {
+            {"no control option", new int[] {0x2F, 0x30, 0x01}},
+            {"short term without state", new int[] {0x2F, 0x30, 0x01, 0x03}},
+        };
+    }
+
     @Test(groups = {"smoke", "regression"}, description = "0x22 read software version")
     public void readSoftwareVersion() {
         assertEquals(ecu.softwareVersion(), "SIM-1.0.0");
@@ -36,6 +65,22 @@ public class DiagnosticsTest extends BaseEcuTest {
     public void readUnknownDid() {
         ecu.send(0x22, 0x99, 0x99);
         assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
+    }
+
+    @Test(dataProvider = "badReadRequests", groups = {"regression"}, description = "0x22 with a malformed request")
+    public void readDidWrongLength(int[] request) {
+        ecu.send(request);
+        assertNegative(SimulatedEcu.NRC_INCORRECT_LENGTH);
+    }
+
+    @Test(groups = {"regression"}, description = "0x22 default DRL level is 50")
+    public void readDefaultDrlLevel() {
+        assertEquals(ecu.drlLevel(), 50);
+    }
+
+    @Test(dataProvider = "lamps", groups = {"regression"}, description = "every lamp status identifier reads 0 at rest")
+    public void readEveryLampStatusDid(Lamp lamp) {
+        assertEquals(ecu.readDid(lamp.statusDid())[0], 0, "lamp " + lamp);
     }
 
     @Test(groups = {"smoke", "regression"}, description = "0x2E write DRL level and read it back")
@@ -49,6 +94,20 @@ public class DiagnosticsTest extends BaseEcuTest {
     public void writeOutOfRange(int value) {
         ecu.extendedSession();
         ecu.send(0x2E, 0x22, 0x00, value);
+        assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
+    }
+
+    @Test(dataProvider = "badWriteRequests", groups = {"regression"}, description = "0x2E with a malformed request")
+    public void writeWrongLength(String label, int[] request) {
+        ecu.extendedSession();
+        ecu.send(request);
+        assertNegative(SimulatedEcu.NRC_INCORRECT_LENGTH);
+    }
+
+    @Test(groups = {"regression"}, description = "0x2E on a read-only identifier is rejected")
+    public void writeToReadOnlyDid() {
+        ecu.extendedSession();
+        ecu.send(0x2E, 0x21, 0x00, 0x05);
         assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
     }
 
@@ -72,6 +131,27 @@ public class DiagnosticsTest extends BaseEcuTest {
         assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
     }
 
+    @Test(groups = {"regression"}, description = "0x2F on an unknown identifier is rejected")
+    public void ioControlUnknownDid() {
+        ecu.extendedSession();
+        ecu.send(0x2F, 0x40, 0x00, 0x03, 0x01);
+        assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
+    }
+
+    @Test(groups = {"regression"}, description = "0x2F with an unsupported control option is rejected")
+    public void ioControlUnsupportedOption() {
+        ecu.extendedSession();
+        ecu.send(0x2F, 0x30, 0x01, 0x01);
+        assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
+    }
+
+    @Test(dataProvider = "badIoControlRequests", groups = {"regression"}, description = "0x2F with a malformed request")
+    public void ioControlWrongLength(String label, int[] request) {
+        ecu.extendedSession();
+        ecu.send(request);
+        assertNegative(SimulatedEcu.NRC_INCORRECT_LENGTH);
+    }
+
     @Test(groups = {"smoke", "regression"}, description = "0x31 lamp self test passes and result can be read")
     public void selfTestPasses() {
         ecu.extendedSession();
@@ -92,6 +172,20 @@ public class DiagnosticsTest extends BaseEcuTest {
         ecu.force(Lamp.LB, true);
         ecu.send(0x31, 0x01, 0xFF, 0x00);
         assertNegative(SimulatedEcu.NRC_CONDITIONS_NOT_CORRECT);
+    }
+
+    @Test(groups = {"regression"}, description = "0x31 with an unknown subfunction is rejected")
+    public void routineUnknownSubfunction() {
+        ecu.extendedSession();
+        ecu.send(0x31, 0x04, 0xFF, 0x00);
+        assertNegative(SimulatedEcu.NRC_SUBFUNCTION_NOT_SUPPORTED);
+    }
+
+    @Test(groups = {"regression"}, description = "0x31 with an unknown routine identifier is rejected")
+    public void routineUnknownIdentifier() {
+        ecu.extendedSession();
+        ecu.send(0x31, 0x01, 0x12, 0x34);
+        assertNegative(SimulatedEcu.NRC_REQUEST_OUT_OF_RANGE);
     }
 
     @Test(groups = {"regression"}, description = "unknown service is rejected")
