@@ -1,73 +1,65 @@
 package ecu;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
 
-@DisplayName("Lamp loads")
-class LampLoadTest {
+public class LampLoadTest extends BaseEcuTest {
 
-    private EcuSession ecu;
+    @DataProvider(name = "lamps")
+    public Object[][] lamps() {
+        Lamp[] all = Lamp.values();
+        Object[][] data = new Object[all.length][1];
+        for (int i = 0; i < all.length; i++) data[i][0] = all[i];
+        return data;
+    }
 
-    @BeforeEach
-    void setUp() {
-        ecu = new EcuSession();
+    @BeforeMethod(dependsOnMethods = "newSession", alwaysRun = true)
+    public void enterExtendedSession() {
         ecu.extendedSession();
     }
 
-    @ParameterizedTest
-    @EnumSource(Lamp.class)
-    @DisplayName("every lamp starts off")
-    void lampsStartOff(Lamp lamp) {
+    @Test(dataProvider = "lamps", groups = {"regression"}, description = "every lamp starts off")
+    public void lampsStartOff(Lamp lamp) {
         assertFalse(ecu.isOn(lamp));
     }
 
-    @Tag("smoke")
-    @ParameterizedTest
-    @EnumSource(Lamp.class)
-    @DisplayName("every lamp can be switched on and off")
-    void lampSwitchesOnAndOff(Lamp lamp) {
+    @Test(dataProvider = "lamps", groups = {"smoke", "regression"}, description = "every lamp can be switched on and off")
+    public void lampSwitchesOnAndOff(Lamp lamp) {
         ecu.force(lamp, true);
         assertTrue(ecu.isOn(lamp));
         ecu.force(lamp, false);
         assertFalse(ecu.isOn(lamp));
     }
 
-    @Test
-    @DisplayName("forcing one lamp does not affect the others")
-    void forcingOneLampIsIsolated() {
+    @Test(groups = {"regression"}, description = "forcing one lamp does not affect the others")
+    public void forcingOneLampIsIsolated() {
         ecu.force(Lamp.HB, true);
         for (Lamp lamp : Lamp.values()) {
-            assertEquals(lamp == Lamp.HB, ecu.isOn(lamp), "lamp " + lamp);
+            assertEquals(ecu.isOn(lamp), lamp == Lamp.HB, "lamp " + lamp);
         }
     }
 
-    @Test
-    @DisplayName("returning control releases the lamp")
-    void returnControlReleasesLamp() {
+    @Test(groups = {"regression"}, description = "returning control releases the lamp")
+    public void returnControlReleasesLamp() {
         ecu.force(Lamp.DRL, true);
         ecu.release(Lamp.DRL);
         assertFalse(ecu.isOn(Lamp.DRL));
     }
 
-    @Test
-    @DisplayName("leaving the extended session releases forced lamps")
-    void leavingSessionReleasesLamps() {
+    @Test(groups = {"regression"}, description = "leaving the extended session releases forced lamps")
+    public void leavingSessionReleasesLamps() {
         ecu.force(Lamp.TI, true);
         ecu.defaultSession();
         assertFalse(ecu.isOn(Lamp.TI));
     }
 
-    @Test
-    @DisplayName("all lamps on together, then released")
-    void allLampsTogether() {
+    @Test(groups = {"regression"}, description = "all lamps on together, then released")
+    public void allLampsTogether() {
         for (Lamp lamp : Lamp.values()) ecu.force(lamp, true);
         for (Lamp lamp : Lamp.values()) {
             assertTrue(ecu.isOn(lamp));
