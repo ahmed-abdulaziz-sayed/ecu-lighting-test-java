@@ -1,7 +1,7 @@
 name: java-tests
 on: [push, pull_request]
 jobs:
-  test:
+  smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -10,9 +10,24 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - run: mvn -B test
+      - name: Smoke suite
+        run: mvn -B test -DsuiteXmlFile=src/test/resources/testng-smoke.xml
+  regression:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Regression suite (parallel by class)
+        run: mvn -B test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: surefire-reports
-          path: target/surefire-reports/
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failure-dumps/
